@@ -1,0 +1,11 @@
+node_modules
+.env.local
+.next
+dist/
+backend-src/
+
+next-env.d.ts
+
+.vercel
+.netlify
+build/

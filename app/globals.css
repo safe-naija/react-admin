@@ -1,0 +1,50 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * { box-sizing: border-box; }
+  body {
+    @apply bg-gray-50 text-navy font-sans antialiased;
+  }
+  :root {
+    --navy: #0A1628;
+    --danger: #E53935;
+    --warning: #F57C00;
+    --success: #2E7D32;
+    --info: #378ADD;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-white rounded-xl border border-border shadow-sm;
+  }
+  .btn-primary {
+    @apply bg-navy text-white px-4 py-2 rounded-lg text-sm font-semibold
+           hover:bg-navy-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-danger {
+    @apply bg-danger text-white px-4 py-2 rounded-lg text-sm font-semibold
+           hover:opacity-90 transition-opacity disabled:opacity-50;
+  }
+  .btn-outline {
+    @apply border border-border text-navy px-4 py-2 rounded-lg text-sm font-medium
+           hover:bg-gray-50 transition-colors;
+  }
+  .input {
+    @apply w-full border border-border rounded-lg px-3 py-2 text-sm text-navy
+           focus:outline-none focus:ring-2 focus:ring-navy/20 focus:border-navy
+           placeholder:text-muted bg-white;
+  }
+  .badge-high          { @apply text-danger  bg-danger-bg  border border-danger-border  text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-medium        { @apply text-warning bg-warning-bg border border-warning-border text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-low           { @apply text-success bg-success-bg border border-success-border text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-informational { @apply text-info    bg-info-bg    border border-info-border    text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-verified      { @apply text-success bg-success-bg border border-success-border text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-pending       { @apply text-warning bg-warning-bg border border-warning-border text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-rejected      { @apply text-danger  bg-danger-bg  border border-danger-border  text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-flagged       { @apply text-orange-700 bg-orange-50 border border-orange-200  text-xs font-semibold px-2 py-0.5 rounded-full; }
+}
