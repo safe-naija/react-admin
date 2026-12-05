@@ -4,6 +4,7 @@ import { auditApi } from "@/lib/api";
 import { PageHeader, EmptyState, PageLoader } from "@/components/ui";
 import { dateTime } from "@/lib/utils";
 import type { AuditLog } from "@/types";
+import { useCan } from "@/lib/permissions";
 
 const ACTION_CONFIG: Record<string, { label: string; emoji: string; className: string }> = {
   "incident.verified":   { label: "Incident verified",   emoji: "✅", className: "text-success" },
@@ -67,13 +68,23 @@ function LogRow({ log }: { log: AuditLog }) {
 }
 
 export default function AuditPage() {
+  const allowed = useCan("viewAudit");
   const { data, isLoading } = useSWR(
-    "audit-logs",
+    allowed ? "audit-logs" : null,
     () => auditApi.list(100),
     { revalidateOnFocus: true }
   );
 
   const logs: AuditLog[] = data?.ok ? data.data.logs : [];
+
+  if (!allowed) {
+    return (
+      <div className="space-y-5">
+        <PageHeader title="Audit log" sub="Immutable record of all admin actions" />
+        <EmptyState emoji="🔒" title="Super admins only" sub="Ask a super admin if you need to check an action." />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

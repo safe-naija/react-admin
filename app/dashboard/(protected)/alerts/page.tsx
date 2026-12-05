@@ -10,6 +10,7 @@ import {
 } from "@/components/ui";
 import { SEVERITY, INCIDENT_TYPES, dateTime, timeAgo } from "@/lib/utils";
 import type { AlertSeverity, Incident, IncidentType } from "@/types";
+import { useCan } from "@/lib/permissions";
 
 // Default severity when an alert starts from a verified report (editable)
 const SEVERITY_FOR_TYPE: Record<IncidentType, AlertSeverity> = {
@@ -361,6 +362,7 @@ function AlertsPageInner() {
     { refreshInterval: 30_000 }
   );
 
+  const maySend = useCan("sendAlerts");
   const [deactivating, setDeactivating] = useState<string | null>(null);
   const [confirmId,    setConfirmId]    = useState<string | null>(null);
 
@@ -430,13 +432,15 @@ function AlertsPageInner() {
                           )}
                         </div>
                       </div>
-                      <button
-                        onClick={() => setConfirmId(alert.id)}
-                        disabled={deactivating === alert.id}
-                        className="text-xs text-danger hover:underline shrink-0 disabled:opacity-50"
-                      >
-                        {deactivating === alert.id ? <Spinner /> : "Deactivate"}
-                      </button>
+                      {maySend && (
+                        <button
+                          onClick={() => setConfirmId(alert.id)}
+                          disabled={deactivating === alert.id}
+                          className="text-xs text-danger hover:underline shrink-0 disabled:opacity-50"
+                        >
+                          {deactivating === alert.id ? <Spinner /> : "Deactivate"}
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -480,7 +484,9 @@ function AlertsPageInner() {
           {sourceProblem && (
             <p className="text-xs text-danger mb-3">{sourceProblem}</p>
           )}
-          {incidentId && sourceLoading ? (
+          {!maySend ? (
+            <div className="card p-5"><p className="text-xs text-muted">View only: your role can't make changes.</p></div>
+          ) : incidentId && sourceLoading ? (
             <PageLoader />
           ) : (
             <AlertComposer

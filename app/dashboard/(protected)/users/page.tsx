@@ -8,6 +8,7 @@ import {
 } from "@/components/ui";
 import { repColor, timeAgo } from "@/lib/utils";
 import type { User } from "@/types";
+import { useCan } from "@/lib/permissions";
 
 const PAGE_SIZE = 25;
 
@@ -15,10 +16,12 @@ function UserRow({
   user,
   onBan,
   onUnban,
+  canBan,
 }: {
   user: User;
   onBan:   (u: User) => void;
   onUnban: (u: User) => void;
+  canBan:  boolean;
 }) {
   const initials = user.full_name
     ? user.full_name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()
@@ -89,7 +92,7 @@ function UserRow({
 
       {/* Action */}
       <div className="col-span-1 text-right">
-        {user.is_banned ? (
+        {!canBan ? null : user.is_banned ? (
           <button
             onClick={() => onUnban(user)}
             className="text-xs text-success hover:underline"
@@ -117,6 +120,7 @@ export default function UsersPage() {
   const [banReason,   setBanReason]   = useState("");
   const [unbanTarget, setUnbanTarget] = useState<User | null>(null);
   const [busy, setBusy] = useState(false);
+  const canBan = useCan("banUsers");
 
   const swrKey = `users-${query}-${offset}`;
   const { data, isLoading, mutate } = useSWR(
@@ -209,6 +213,7 @@ export default function UsersPage() {
               user={user}
               onBan={setBanTarget}
               onUnban={setUnbanTarget}
+              canBan={canBan}
             />
           ))
         )}

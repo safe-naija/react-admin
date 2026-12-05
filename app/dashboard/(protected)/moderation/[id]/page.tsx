@@ -5,6 +5,7 @@ import useSWR from "swr";
 import Image from "next/image";
 import Link from "next/link";
 import { incidentsApi } from "@/lib/api";
+import { useCan } from "@/lib/permissions";
 import {
   PageLoader, Badge, Spinner, ConfirmModal,
 } from "@/components/ui";
@@ -26,6 +27,8 @@ export default function IncidentDetailPage() {
 
   const [action, setAction]     = useState<Action>(null);
   const [note,   setNote]       = useState("");
+  const mayModerate  = useCan("moderate");
+  const maySendAlert = useCan("sendAlerts");
   const [busy,   setBusy]       = useState(false);
   const [error,  setError]      = useState<string | null>(null);
   const [confirm, setConfirm]   = useState<Action>(null);
@@ -139,7 +142,10 @@ export default function IncidentDetailPage() {
           )}
 
           {/* Moderation action */}
-          {canModerate && (
+          {canModerate && !mayModerate && (
+            <div className="card p-5"><p className="text-xs text-muted">View only: your role can't make changes.</p></div>
+          )}
+          {canModerate && mayModerate && (
             <div className="card p-5">
               <h2 className="text-sm font-semibold text-muted uppercase tracking-wide mb-3">
                 Moderation decision
@@ -191,9 +197,11 @@ export default function IncidentDetailPage() {
                 <h2 className="text-sm font-semibold text-muted uppercase tracking-wide">
                   Alerts from this report
                 </h2>
-                <Link href={`/dashboard/alerts?incident=${inc.id}`} className="btn-primary text-xs">
-                  📢 Create alert
-                </Link>
+                {maySendAlert && (
+                  <Link href={`/dashboard/alerts?incident=${inc.id}`} className="btn-primary text-xs">
+                    📢 Create alert
+                  </Link>
+                )}
               </div>
               {linkedAlerts.length === 0 ? (
                 <p className="text-sm text-muted">

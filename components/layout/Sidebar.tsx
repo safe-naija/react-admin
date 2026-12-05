@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { can, type Permission } from "@/lib/permissions";
 
-const NAV = [
+const NAV: { href: string; label: string; emoji: string; needs?: Permission }[] = [
   { href: "/dashboard",           label: "Dashboard",   emoji: "📊" },
   { href: "/dashboard/moderation",label: "Moderation",  emoji: "🔍" },
   { href: "/dashboard/alerts",    label: "Alerts",      emoji: "📢" },
   { href: "/dashboard/users",     label: "Users",       emoji: "👥" },
-  { href: "/dashboard/audit",     label: "Audit log",   emoji: "📋" },
+  { href: "/dashboard/audit",     label: "Audit log",   emoji: "📋", needs: "viewAudit" },
 ];
 
 export function Sidebar() {
@@ -32,7 +33,7 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-0.5">
-        {NAV.map((item) => {
+        {NAV.filter((item) => !item.needs || can(session?.role, item.needs)).map((item) => {
           const active = pathname === item.href ||
             (item.href !== "/dashboard" && pathname.startsWith(item.href));
           return (
