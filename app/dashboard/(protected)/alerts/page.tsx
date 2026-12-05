@@ -9,16 +9,12 @@ import {
 import { SEVERITY, dateTime, timeAgo } from "@/lib/utils";
 import type { AlertSeverity } from "@/types";
 
-const IBADAN_AREAS = [
-  { label: "Bodija Junction",        lat: 7.4005, lng: 3.9156 },
-  { label: "New Bodija Estate",       lat: 7.4100, lng: 3.9200 },
-  { label: "UI Campus",               lat: 7.4056, lng: 3.8964 },
-  { label: "Ring Road / Challenge",   lat: 7.3882, lng: 3.8972 },
-  { label: "Mokola Roundabout",       lat: 7.4013, lng: 3.8979 },
-  { label: "Dugbe Market",            lat: 7.3871, lng: 3.8969 },
-  { label: "Iwo Road",                lat: 7.4200, lng: 3.9350 },
-  { label: "Agodi Gate",              lat: 7.3970, lng: 3.9000 },
-  { label: "Custom coordinates",      lat: 7.3775, lng: 3.9470 },
+// Phase 1 pilot city: Ilorin, Kwara State. Coordinates are approximate
+// area centres; add neighbourhood presets once verified on a map.
+const PILOT_AREAS = [
+  { label: "Central Ilorin",          lat: 8.4966, lng: 4.5421 },
+  { label: "University of Ilorin",    lat: 8.4799, lng: 4.6744 },
+  { label: "Custom coordinates",      lat: 8.4966, lng: 4.5421 },
 ];
 
 const SEVERITY_OPTIONS: AlertSeverity[] = ["high", "medium", "low", "informational"];
@@ -37,15 +33,15 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
   const [message,     setMessage]     = useState("");
   const [severity,    setSeverity]    = useState<AlertSeverity>("high");
   const [areaIdx,     setAreaIdx]     = useState(0);
-  const [customLat,   setCustomLat]   = useState("7.3775");
-  const [customLng,   setCustomLng]   = useState("3.9470");
+  const [customLat,   setCustomLat]   = useState("8.4966");
+  const [customLng,   setCustomLng]   = useState("4.5421");
   const [radiusKm,    setRadiusKm]    = useState(2);
   const [expiryHours, setExpiryHours] = useState(6);
   const [busy,        setBusy]        = useState(false);
   const [error,       setError]       = useState<string | null>(null);
   const [success,     setSuccess]     = useState(false);
 
-  const selectedArea = IBADAN_AREAS[areaIdx];
+  const selectedArea = PILOT_AREAS[areaIdx];
   const isCustom     = selectedArea.label === "Custom coordinates";
   const lat          = isCustom ? parseFloat(customLat) : selectedArea.lat;
   const lng          = isCustom ? parseFloat(customLng) : selectedArea.lng;
@@ -157,7 +153,7 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
               value={areaIdx}
               onChange={(e) => setAreaIdx(Number(e.target.value))}
             >
-              {IBADAN_AREAS.map((a, i) => (
+              {PILOT_AREAS.map((a, i) => (
                 <option key={a.label} value={i}>{a.label}</option>
               ))}
             </select>
@@ -195,7 +191,7 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
               </label>
               <input className="input" value={customLat}
                 onChange={(e) => setCustomLat(e.target.value)}
-                placeholder="7.3775" />
+                placeholder="8.4966" />
             </div>
             <div>
               <label className="text-xs font-semibold text-muted uppercase tracking-wide block mb-1.5">
@@ -203,7 +199,7 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
               </label>
               <input className="input" value={customLng}
                 onChange={(e) => setCustomLng(e.target.value)}
-                placeholder="3.9470" />
+                placeholder="4.5421" />
             </div>
           </div>
         )}

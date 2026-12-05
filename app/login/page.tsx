@@ -98,7 +98,7 @@ export default function LoginPage() {
         </form>
 
         <p className="text-center text-white/30 text-xs mt-6">
-          SafeNaija Phase 1 · Ibadan Pilot · Admin only
+          SafeNaija Phase 1 · Ilorin Pilot · Admin only
         </p>
       </div>
     </div>

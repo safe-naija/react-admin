@@ -41,7 +41,7 @@ export default function DashboardPage() {
       <div>
         <h1 className="text-xl font-bold text-navy">Dashboard</h1>
         <p className="text-sm text-muted mt-0.5">
-          SafeNaija Phase 1 · Ibadan Pilot
+          SafeNaija Phase 1 · Ilorin Pilot
         </p>
       </div>
 
