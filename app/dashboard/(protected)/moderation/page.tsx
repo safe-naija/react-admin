@@ -38,6 +38,8 @@ export default function ModerationPage() {
 
   const incidents = data?.ok ? data.data.incidents : [];
   const total     = data?.ok ? data.data.total     : 0;
+  // A failed request must not look like an empty queue.
+  const loadError = data && !data.ok ? data.error.message : null;
 
   function handleTabChange(key: IncidentStatus | "all") {
     setTab(key);
@@ -92,6 +94,8 @@ export default function ModerationPage() {
         <div className="divide-y divide-border">
           {isLoading
             ? [...Array(6)].map((_, i) => <SkeletonRow key={i} />)
+            : loadError
+            ? <EmptyState emoji="⚠️" title="Could not load incidents" sub={loadError} />
             : incidents.length === 0
             ? <EmptyState emoji="✅" title="Nothing here" sub="No incidents in this category." />
             : incidents.map((inc) => {
