@@ -90,6 +90,9 @@ export const alertsApi = {
   }),
   deactivate: (id: string) =>
     apiFetch<{ message: string }>(`/api/v1/alerts/${id}/deactivate`, { method: "PATCH" }),
+  /** Users a new alert at this centre/radius would push to. */
+  reach: (lat: number, lng: number, radiusKm: number) =>
+    apiFetch<{ users: number }>(`/api/v1/admin/alerts/reach?lat=${lat}&lng=${lng}&radius_km=${radiusKm}`),
 };
 
 // ── Users ─────────────────────────────────────────────────────────────────────

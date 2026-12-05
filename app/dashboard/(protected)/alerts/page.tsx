@@ -48,6 +48,17 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
 
   const sevCfg = SEVERITY[severity];
 
+  // Real reach: users with a saved place overlapping this circle, or a fresh
+  // position inside it (same rule as the push broadcast).
+  const reachKey = Number.isFinite(lat) && Number.isFinite(lng)
+    ? ["alert-reach", lat, lng, radiusKm] as const
+    : null;
+  const { data: reach } = useSWR(reachKey, ([, la, ln, r]) => alertsApi.reach(la, ln, r), {
+    keepPreviousData: true,
+  });
+  const reachUsers = reach?.ok ? reach.data.users : null;
+  const reachText  = reachUsers === null ? "…" : String(reachUsers);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !message.trim()) return;
@@ -177,7 +188,7 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
               </span>
             </div>
             <p className="text-xs text-muted mt-1">
-              ~{Math.round(Math.PI * radiusKm * radiusKm * 1000)} users estimated
+              {reachText} user{reachUsers === 1 ? "" : "s"} will get this push
             </p>
           </div>
         </div>
@@ -263,7 +274,7 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
         >
           {busy
             ? <><Spinner className="border-white/30 border-t-white" /> Dispatching…</>
-            : `📢 Broadcast to ~${Math.round(Math.PI * radiusKm * radiusKm * 1000)} users`
+            : `📢 Broadcast to ${reachText} user${reachUsers === 1 ? "" : "s"}`
           }
         </button>
       </form>
