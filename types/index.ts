@@ -30,6 +30,8 @@ export interface Incident {
   moderated_by:       string | null;
   moderated_at:       string | null;
   moderation_note:    string | null;
+  /** 3+ community confirmations: shown first in the queue */
+  fast_track?:        boolean;
   latitude:           number;
   longitude:          number;
   occurred_at:        string;
@@ -56,6 +58,19 @@ export interface Alert {
   radius_km:       number;
   is_active:       boolean;
   expires_at:      string | null;
+  push_sent_count: number;
+  created_at:      string;
+  /** Source report, when the alert was created from one */
+  incident?: { incident_type: IncidentType; address: string | null } | null;
+}
+
+/** Alert as listed on an incident's page */
+export interface LinkedAlert {
+  id:              string;
+  title:           string;
+  severity:        AlertSeverity;
+  radius_km:       number;
+  is_active:       boolean;
   push_sent_count: number;
   created_at:      string;
 }

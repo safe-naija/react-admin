@@ -1,13 +1,34 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import useSWR from "swr";
-import { alertsApi } from "@/lib/api";
+import { alertsApi, incidentsApi } from "@/lib/api";
 import {
   PageHeader, EmptyState, PageLoader,
   Badge, Spinner, ConfirmModal,
 } from "@/components/ui";
-import { SEVERITY, dateTime, timeAgo } from "@/lib/utils";
-import type { AlertSeverity } from "@/types";
+import { SEVERITY, INCIDENT_TYPES, dateTime, timeAgo } from "@/lib/utils";
+import type { AlertSeverity, Incident, IncidentType } from "@/types";
+
+// Default severity when an alert starts from a verified report (editable)
+const SEVERITY_FOR_TYPE: Record<IncidentType, AlertSeverity> = {
+  robbery: "high", assault: "high", fire: "high", civil_unrest: "high",
+  accident: "medium", road_block: "medium", flooding: "medium",
+  suspicious_activity: "low",
+  power_outage: "informational", other: "medium",
+};
+
+function draftFromIncident(inc: Incident) {
+  const label = INCIDENT_TYPES[inc.incident_type]?.label ?? "Incident";
+  const where = inc.address ? ` near ${inc.address}` : "";
+  return {
+    title:   `${label} reported${where}`.slice(0, 100),
+    message: (inc.description?.trim() ||
+      `A verified ${label.toLowerCase()} report${where}. Stay alert and avoid the area if you can.`).slice(0, 500),
+    severity: SEVERITY_FOR_TYPE[inc.incident_type] ?? "medium",
+  };
+}
 
 // Phase 1 pilot city: Ilorin, Kwara State. Coordinates are approximate
 // area centres; add neighbourhood presets once verified on a map.
@@ -28,13 +49,21 @@ const EXPIRY_OPTIONS = [
   { label: "No expiry",value: 0  },
 ];
 
-function AlertComposer({ onCreated }: { onCreated: () => void }) {
-  const [title,       setTitle]       = useState("");
-  const [message,     setMessage]     = useState("");
-  const [severity,    setSeverity]    = useState<AlertSeverity>("high");
-  const [areaIdx,     setAreaIdx]     = useState(0);
-  const [customLat,   setCustomLat]   = useState("8.4966");
-  const [customLng,   setCustomLng]   = useState("4.5421");
+function AlertComposer({
+  onCreated, source, onUnlink,
+}: {
+  onCreated: () => void;
+  /** Verified report this alert is created from (prefills the form and links it) */
+  source?: Incident | null;
+  onUnlink?: () => void;
+}) {
+  const draft = source ? draftFromIncident(source) : null;
+  const [title,       setTitle]       = useState(draft?.title ?? "");
+  const [message,     setMessage]     = useState(draft?.message ?? "");
+  const [severity,    setSeverity]    = useState<AlertSeverity>(draft?.severity ?? "high");
+  const [areaIdx,     setAreaIdx]     = useState(source ? PILOT_AREAS.length - 1 : 0);
+  const [customLat,   setCustomLat]   = useState(source ? String(source.latitude)  : "8.4966");
+  const [customLng,   setCustomLng]   = useState(source ? String(source.longitude) : "4.5421");
   const [radiusKm,    setRadiusKm]    = useState(2);
   const [expiryHours, setExpiryHours] = useState(6);
   const [busy,        setBusy]        = useState(false);
@@ -66,6 +95,7 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
     setError(null);
 
     const result = await alertsApi.create({
+      ...(source ? { incident_id: source.id } : {}),
       title:            title.trim(),
       message:          message.trim(),
       severity,
@@ -80,7 +110,7 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
     if (result.ok) {
       setSuccess(true);
       setTitle(""); setMessage("");
-      setTimeout(() => { setSuccess(false); onCreated(); }, 2000);
+      setTimeout(() => { setSuccess(false); onCreated(); onUnlink?.(); }, 2000);
     } else {
       setError(result.error.message);
     }
@@ -94,6 +124,23 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        {source && (
+          <div className="rounded-lg border border-info-border bg-info-bg p-3 text-xs flex items-start justify-between gap-3">
+            <div>
+              <p className="font-semibold text-navy">
+                Linked to report: {INCIDENT_TYPES[source.incident_type]?.emoji} {INCIDENT_TYPES[source.incident_type]?.label}
+              </p>
+              <p className="text-muted mt-0.5">
+                {source.address ?? "No address"} · prefilled from the report, edit before sending
+              </p>
+            </div>
+            {onUnlink && (
+              <button type="button" onClick={onUnlink} className="text-info hover:underline shrink-0">
+                Unlink
+              </button>
+            )}
+          </div>
+        )}
         {/* Severity */}
         <div>
           <label className="text-xs font-semibold text-muted uppercase tracking-wide block mb-2">
@@ -283,6 +330,31 @@ function AlertComposer({ onCreated }: { onCreated: () => void }) {
 }
 
 export default function AlertsPage() {
+  // useSearchParams needs a Suspense boundary in the App Router
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <AlertsPageInner />
+    </Suspense>
+  );
+}
+
+function AlertsPageInner() {
+  const router       = useRouter();
+  const searchParams = useSearchParams();
+  const incidentId   = searchParams.get("incident");
+
+  // "Create alert from this report" (moderation page) lands here with ?incident=<id>
+  const { data: sourceRes, isLoading: sourceLoading } = useSWR(
+    incidentId ? `incident-${incidentId}` : null,
+    () => incidentsApi.getById(incidentId!)
+  );
+  const source = sourceRes?.ok && sourceRes.data.incident.status === "verified"
+    ? sourceRes.data.incident
+    : null;
+  const sourceProblem = incidentId && sourceRes && !source
+    ? (sourceRes.ok ? "That report isn't verified, so it can't be linked." : "Linked report not found.")
+    : null;
+
   const { data, isLoading, mutate } = useSWR(
     "admin-alerts",
     () => alertsApi.list(),
@@ -345,6 +417,13 @@ export default function AlertsPage() {
                           <span>📍 {alert.latitude.toFixed(3)}, {alert.longitude.toFixed(3)}</span>
                           <span>📡 {alert.radius_km}km radius</span>
                           <span>📱 {alert.push_sent_count} notified</span>
+                          {alert.incident_id && (
+                            <Link href={`/dashboard/moderation/${alert.incident_id}`} className="text-info hover:underline">
+                              📝 From report: {alert.incident
+                                ? `${INCIDENT_TYPES[alert.incident.incident_type]?.label ?? "report"}${alert.incident.address ? ` · ${alert.incident.address}` : ""}`
+                                : "view"}
+                            </Link>
+                          )}
                           <span>🕐 {timeAgo(alert.created_at)}</span>
                           {alert.expires_at && (
                             <span>⏱ expires {timeAgo(alert.expires_at)}</span>
@@ -398,7 +477,19 @@ export default function AlertsPage() {
 
         {/* Composer */}
         <div className="lg:col-span-2">
-          <AlertComposer onCreated={() => mutate()} />
+          {sourceProblem && (
+            <p className="text-xs text-danger mb-3">{sourceProblem}</p>
+          )}
+          {incidentId && sourceLoading ? (
+            <PageLoader />
+          ) : (
+            <AlertComposer
+              key={source?.id ?? "blank"}
+              source={source}
+              onUnlink={incidentId ? () => router.replace("/dashboard/alerts") : undefined}
+              onCreated={() => mutate()}
+            />
+          )}
         </div>
       </div>
 

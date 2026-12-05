@@ -9,11 +9,11 @@ import {
   PageLoader, Badge, Spinner, ConfirmModal,
 } from "@/components/ui";
 import {
-  STATUS, INCIDENT_TYPES, timeAgo, dateTime,
+  STATUS, SEVERITY, INCIDENT_TYPES, timeAgo, dateTime,
   mapsUrl, repColor, trustLabel,
 } from "@/lib/utils";
 
-type Action = "verify" | "reject" | null;
+type Action = "verify" | "verify_alert" | "reject" | null;
 
 export default function IncidentDetailPage() {
   const { id }  = useParams<{ id: string }>();
@@ -43,21 +43,25 @@ export default function IncidentDetailPage() {
   }
 
   const inc    = data.data.incident;
+  const linkedAlerts = data.data.alerts ?? [];
+  const noteOk = note.trim().length >= 3;
   const cfg    = INCIDENT_TYPES[inc.incident_type];
   const status = STATUS[inc.status];
   const rep    = inc.reporter;
 
   const canModerate = inc.status === "pending" || inc.status === "under_review" || inc.status === "flagged";
 
-  async function handleModerate(decision: "verified" | "rejected") {
+  async function handleModerate(decision: "verified" | "rejected", thenAlert = false) {
     setBusy(true);
     setError(null);
-    const result = await incidentsApi.moderate(inc.id, decision, note || undefined);
+    const result = await incidentsApi.moderate(inc.id, decision, note.trim() || undefined);
     setBusy(false);
     setConfirm(null);
     if (result.ok) {
       await mutate();
-      setTimeout(() => router.push("/dashboard/moderation"), 800);
+      // Verify & create alert: open the composer prefilled and linked to this report
+      if (thenAlert) router.push(`/dashboard/alerts?incident=${inc.id}`);
+      else setTimeout(() => router.push("/dashboard/moderation"), 800);
     } else {
       setError(result.error.message);
     }
@@ -84,6 +88,7 @@ export default function IncidentDetailPage() {
               </p>
               <div className="flex gap-2 mt-2 flex-wrap">
                 <Badge className={status.badge}>{status.label}</Badge>
+                {inc.fast_track && <Badge className="badge-high">⚡ Fast-track · 3+ confirmations</Badge>}
                 {inc.is_flagged && <Badge className="badge-flagged">⚠️ Flagged</Badge>}
                 {inc.media_url  && <Badge className="badge-informational">📷 Has photo</Badge>}
               </div>
@@ -144,30 +149,72 @@ export default function IncidentDetailPage() {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 className="input resize-none h-20 mb-4"
-                placeholder="Optional note (reason for rejection, additional context…)"
-                maxLength={300}
+                placeholder="Note (required to reject: why is this report false or a duplicate?)"
+                maxLength={500}
               />
 
               {error && (
                 <p className="text-danger text-sm mb-3">{error}</p>
               )}
 
-              <div className="flex gap-3">
+              <div className="flex gap-3 flex-wrap">
                 <button
-                  onClick={() => setConfirm("verify")}
+                  onClick={() => setConfirm("verify_alert")}
                   disabled={busy}
                   className="btn-primary flex-1 flex items-center justify-center gap-2"
                 >
-                  {busy && confirm === "verify" ? <Spinner className="border-white/30 border-t-white" /> : "✅"} Verify
+                  {busy && confirm === "verify_alert" ? <Spinner className="border-white/30 border-t-white" /> : "📢"} Verify &amp; create alert
+                </button>
+                <button
+                  onClick={() => setConfirm("verify")}
+                  disabled={busy}
+                  className="btn-outline flex-1 flex items-center justify-center gap-2"
+                >
+                  {busy && confirm === "verify" ? <Spinner /> : "✅"} Verify only
                 </button>
                 <button
                   onClick={() => setConfirm("reject")}
-                  disabled={busy}
-                  className="btn-danger flex-1 flex items-center justify-center gap-2"
+                  disabled={busy || !noteOk}
+                  title={noteOk ? undefined : "Add a note to reject"}
+                  className="btn-danger flex-1 flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {busy && confirm === "reject" ? <Spinner className="border-white/30 border-t-white" /> : "❌"} Reject
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Alerts created from this report */}
+          {inc.status === "verified" && (
+            <div className="card p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-semibold text-muted uppercase tracking-wide">
+                  Alerts from this report
+                </h2>
+                <Link href={`/dashboard/alerts?incident=${inc.id}`} className="btn-primary text-xs">
+                  📢 Create alert
+                </Link>
+              </div>
+              {linkedAlerts.length === 0 ? (
+                <p className="text-sm text-muted">
+                  No alert yet. Verifying only told the reporter; nearby users hear about it once you send an alert.
+                </p>
+              ) : (
+                <div className="divide-y divide-border">
+                  {linkedAlerts.map((a) => (
+                    <div key={a.id} className="py-2 flex items-center justify-between gap-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="font-medium text-navy truncate">{a.title}</p>
+                        <p className="text-xs text-muted">
+                          {a.radius_km} km · {a.push_sent_count} notified · {timeAgo(a.created_at)}
+                          {a.is_active ? "" : " · inactive"}
+                        </p>
+                      </div>
+                      <Badge className={SEVERITY[a.severity].badge}>{SEVERITY[a.severity].label}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -278,10 +325,20 @@ export default function IncidentDetailPage() {
       {confirm === "verify" && (
         <ConfirmModal
           title="Verify this incident?"
-          message={`This will publish the incident publicly and notify nearby users. Reporter reputation +5.${note ? `\n\nNote: "${note}"` : ""}`}
+          message={`This shows the incident on the public map and notifies the reporter (reputation +5). Nearby users are not alerted: use "Verify & create alert" for that.${note ? `\n\nNote: "${note}"` : ""}`}
           confirm="Yes, verify"
           variant="primary"
           onConfirm={() => handleModerate("verified")}
+          onCancel={() => setConfirm(null)}
+        />
+      )}
+      {confirm === "verify_alert" && (
+        <ConfirmModal
+          title="Verify and create an alert?"
+          message={`This verifies the report (reporter reputation +5), then opens the alert composer prefilled from it. Nothing is sent to users until you press Broadcast there.${note ? `\n\nNote: "${note}"` : ""}`}
+          confirm="Verify & continue"
+          variant="primary"
+          onConfirm={() => handleModerate("verified", true)}
           onCancel={() => setConfirm(null)}
         />
       )}

@@ -1,4 +1,4 @@
-import type { ApiResult, Incident, Alert, User, AuditLog, DashboardStats, AdminSession } from "@/types";
+import type { ApiResult, Incident, Alert, LinkedAlert, User, AuditLog, DashboardStats, AdminSession } from "@/types";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 const TOKEN_KEY = "safenaija_admin_token";
@@ -64,7 +64,7 @@ export const incidentsApi = {
     return apiFetch<{ incidents: Incident[]; total: number }>(`/api/v1/admin/incidents?${q}`);
   },
   getById: (id: string) =>
-    apiFetch<{ incident: Incident }>(`/api/v1/admin/incidents/${id}`),
+    apiFetch<{ incident: Incident; alerts?: LinkedAlert[] }>(`/api/v1/admin/incidents/${id}`),
   moderate: (id: string, status: "verified" | "rejected", note?: string) =>
     apiFetch<{ incident: Incident; message: string }>(`/api/v1/incidents/${id}/moderate`, {
       method: "PATCH",

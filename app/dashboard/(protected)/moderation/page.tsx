@@ -152,6 +152,7 @@ export default function ModerationPage() {
                     {/* Status */}
                     <div className="col-span-1">
                       <Badge className={status.badge}>{status.label}</Badge>
+                      {inc.fast_track && <Badge className="badge-high ml-1">⚡ Fast-track</Badge>}
                     </div>
 
                     {/* Time */}
